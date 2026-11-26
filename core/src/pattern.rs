@@ -1,5 +1,6 @@
 //! Compiled hit patterns.
 
+use std::borrow::Cow;
 use std::fmt::{self, Debug, Display, Formatter};
 use std::str::FromStr;
 
@@ -8,7 +9,7 @@ use regex_automata::util::syntax;
 use regex_automata::{Input, MatchKind};
 use serde::de::{self, Deserialize, Deserializer};
 
-use crate::error::WakuchinError;
+use crate::error::{PatternError, WakuchinError};
 
 /// A compiled pattern for detecting hits.
 ///
@@ -65,11 +66,11 @@ impl Pattern {
       .map_err(|err| {
         // `BuildError`'s own `Display` is just "error parsing pattern 0"; the
         // part a user can act on is the syntax error underneath it.
-        WakuchinError::Pattern(
-          err
-            .syntax_error()
-            .map_or_else(|| err.to_string(), ToString::to_string),
-        )
+        let message = err
+          .syntax_error()
+          .map_or_else(|| err.to_string(), ToString::to_string);
+
+        WakuchinError::from(PatternError::new(message, err))
       })
   }
 
@@ -130,9 +131,11 @@ impl<'de> Deserialize<'de> for Pattern {
   fn deserialize<D: Deserializer<'de>>(
     deserializer: D,
   ) -> Result<Self, D::Error> {
-    let pattern = <&str>::deserialize(deserializer)?;
+    // Not `&str`: that only works when the input can be borrowed, and fails
+    // for any string the parser had to unescape (`"W\\w"` in TOML or JSON).
+    let pattern = <Cow<'de, str>>::deserialize(deserializer)?;
 
-    Self::new(pattern).map_err(de::Error::custom)
+    Self::new(&pattern).map_err(de::Error::custom)
   }
 }
 
@@ -150,7 +153,8 @@ pub struct Matcher<'pattern> {
 
 impl Matcher<'_> {
   /// Whether `candidate` matches.
-  #[inline(always)]
+  #[inline]
+  #[must_use]
   pub fn is_match(&mut self, candidate: &[u8]) -> bool {
     // `earliest(true)` stops at the first match instead of finding the
     // leftmost-first one, which is all a boolean answer needs.
@@ -163,6 +167,7 @@ impl Matcher<'_> {
       .is_some()
   }
 
+  /// The pattern this matcher was made from.
   #[must_use]
   pub fn pattern(&self) -> &Pattern {
     self.pattern
@@ -253,5 +258,28 @@ mod test {
     }
 
     Ok(())
+  }
+
+  /// Strings with escapes cannot be borrowed from the input, which is where
+  /// deserializing into a `&str` fell over.
+  #[test]
+  fn deserializes_a_pattern_that_needed_unescaping(
+  ) -> Result<(), Box<dyn Error>> {
+    let pattern: Pattern = serde_json::from_str(r#""^W\\w+""#)?;
+
+    assert_eq!(pattern.as_str(), r"^W\w+");
+
+    let pattern: Pattern = serde_json::from_reader(r#""WKCN""#.as_bytes())?;
+
+    assert_eq!(pattern.as_str(), "WKCN");
+
+    Ok(())
+  }
+
+  #[test]
+  fn a_bad_pattern_keeps_its_cause() {
+    let err = Pattern::new("(unclosed").unwrap_err();
+
+    assert!(std::error::Error::source(&err).is_some());
   }
 }

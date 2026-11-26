@@ -78,9 +78,8 @@ pub struct Config {
   ///   C -> ち,
   ///   N -> ん
   /// Used to check matches, characters of matches are ignored.
-  #[default(Pattern::new(r"%default%").unwrap())]
   #[arg(short, long, verbatim_doc_comment)]
-  pub regex: Pattern,
+  pub regex: Option<Pattern>,
 
   // Result output format
   #[serde(rename(deserialize = "output"))]
@@ -205,6 +204,7 @@ mod test {
 
   use anyhow::Result;
   use humantime::DurationError;
+  use wakuchin::pattern::Pattern;
 
   #[cfg(not(target_arch = "wasm32"))]
   use crate::config::InternalResultOutputFormat;
@@ -224,8 +224,8 @@ mod test {
     assert_eq!(parse_duration("1us")?, Duration::from_micros(1));
     assert_eq!(parse_duration("1ns")?, Duration::from_nanos(1));
     assert_eq!(parse_duration("1m")?, Duration::from_secs(60));
-    assert_eq!(parse_duration("1h")?, Duration::from_secs(60 * 60));
-    assert_eq!(parse_duration("1d")?, Duration::from_secs(60 * 60 * 24));
+    assert_eq!(parse_duration("1h")?, Duration::from_hours(1));
+    assert_eq!(parse_duration("1d")?, Duration::from_hours(24));
 
     Ok(())
   }
@@ -271,15 +271,40 @@ mod test {
 
     let config = super::load_config(&correct_toml)?;
 
-    assert_eq!(config.tries, 300000000);
+    assert_eq!(config.tries, 300_000_000);
     assert_eq!(config.times, 2);
-    assert_eq!(config.regex.as_str(), "(WKNCWKNC|WCKNWCKN)");
+    assert_eq!(
+      config.regex.as_ref().map(Pattern::as_str),
+      Some("(WKNCWKNC|WCKNWCKN)")
+    );
 
     assert_eq!(config.out, InternalResultOutputFormat::Text);
     assert_eq!(config.interval, Duration::from_millis(300));
     #[cfg(not(feature = "sequential"))]
     assert_eq!(config.workers, 0);
     assert_eq!(config.handler, HandlerKind::Console);
+
+    Ok(())
+  }
+
+  /// Escapes force the parser to hand over an owned string; a regex full of
+  /// backslashes must still load.
+  #[cfg(not(target_arch = "wasm32"))]
+  #[test]
+  fn test_load_config_with_escaped_regex() -> Result<()> {
+    for file in ["escaped-regex.toml", "escaped-regex.json"] {
+      let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../examples")
+        .join(file);
+
+      let config = super::load_config(&path)?;
+
+      assert_eq!(
+        config.regex.as_ref().map(Pattern::as_str),
+        Some(r"^W\w+"),
+        "{file}"
+      );
+    }
 
     Ok(())
   }

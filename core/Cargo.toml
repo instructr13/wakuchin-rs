@@ -20,7 +20,6 @@ wasm-bindgen = ["instant/wasm-bindgen"]
 criterion = { version = "0.8" }
 
 [dependencies]
-anyhow = "1.0"
 arc-swap = "1.9.2"
 atomig = { version = "0.4.3", features = ["derive"] }
 base64 = "0.23"
@@ -30,7 +29,7 @@ foldhash = "0.2.0"
 instant = "0.1"
 itoa = "1.0"
 itertools = "0.15"
-parking_lot = "0.12.5"
+parking_lot = "0.13"
 regex-automata = "0.4.18"
 rmp-serde = "1.1"
 serde = { version = "1.0", features = ["derive"] }
@@ -46,4 +45,5 @@ name = "bench_core"
 harness = false
 
 [dev-dependencies]
+anyhow = "1.0"
 regex = "1.13.1"

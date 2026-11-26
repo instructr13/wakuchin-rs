@@ -6,7 +6,7 @@ use console::Term;
 use owo_colors::OwoColorize as _;
 use serde::{Deserialize, Serialize};
 use wakuchin::convert::chars_to_wakuchin;
-use wakuchin::handlers::ProgressHandler;
+use wakuchin::handlers::{HandlerResult, ProgressHandler};
 use wakuchin::progress::{
   DoneDetail, IdleDetail, ProcessingDetail, Progress, ProgressKind,
 };
@@ -35,6 +35,12 @@ pub enum HandlerKind {
   Console,
   Msgpack,
   MsgpackBase64,
+}
+
+/// Shows internal wakuchin characters as the real ones, or as they are if they
+/// are not wakuchin characters at all.
+fn display_chars(chars: &str) -> String {
+  chars_to_wakuchin(chars).unwrap_or_else(|| chars.to_owned())
 }
 
 pub struct ConsoleProgressHandler {
@@ -104,7 +110,7 @@ impl ConsoleProgressHandler {
       (0, 0) | (1, 1) => (true, base),
       _ => (
         false,
-        format!("{} {base}", format!("#{}-{}", start, end).bold(),),
+        format!("{} {base}", format!("#{start}-{end}").bold()),
       ),
     }
   }
@@ -193,7 +199,7 @@ impl ConsoleProgressHandler {
       current_hit_total += hit_count.hits;
 
       row(
-        chars_to_wakuchin(&hit_count.chars).dimmed().to_string(),
+        display_chars(&hit_count.chars).dimmed().to_string(),
         hit_count.hits,
       );
     }
@@ -248,9 +254,9 @@ impl ConsoleProgressHandler {
           |(idle_workers, processing_workers, done_workers),
            (is_idle, is_processing, is_done)| {
             (
-              idle_workers + is_idle as usize,
-              processing_workers + is_processing as usize,
-              done_workers + is_done as usize,
+              idle_workers + usize::from(is_idle),
+              processing_workers + usize::from(is_processing),
+              done_workers + usize::from(is_done),
             )
           },
         );
@@ -339,7 +345,7 @@ impl ConsoleProgressHandler {
             format!(
               "{} {} • {:<tries_width$} / {total}",
               "Processing".blue(),
-              chars_to_wakuchin(wakuchin).dimmed(),
+              display_chars(wakuchin).dimmed(),
               buf.format(*current)
             ),
           )
@@ -383,14 +389,17 @@ impl ConsoleProgressHandler {
     terminal_width: u16,
   ) {
     let tries_width = self.tries_string.len();
+    let tries_cols = u16::try_from(tries_width).unwrap_or(u16::MAX);
 
     let possible_bar_width = {
-      if terminal_width < tries_width as u16
-        || terminal_width + (tries_width as u16) < 45
+      if terminal_width < tries_cols
+        || terminal_width.saturating_add(tries_cols) < 45
       {
         DEFAULT_TERMINAL_WIDTH
       } else {
-        terminal_width - tries_width as u16 * 2 - 55
+        terminal_width
+          .saturating_sub(tries_cols.saturating_mul(2))
+          .saturating_sub(55)
       }
     };
 
@@ -401,10 +410,25 @@ impl ConsoleProgressHandler {
     };
 
     let id_width = self.total_workers.to_string().len();
-    let percentage = current as f64 / self.tries as f64 * 100.0;
+    // Display only: losing precision past 2^52 tries does not matter here.
+    #[allow(clippy::cast_precision_loss)]
+    let (percentage, rate, eta) = {
+      let percentage = current as f64 / self.tries as f64 * 100.0;
+      let seconds = elapsed_time.as_secs_f64();
+      let rate = if seconds > 0.0 {
+        current_diff as f64 / seconds
+      } else {
+        0.0
+      };
+      let eta = if rate > 0.0 {
+        self.tries.saturating_sub(current) as f64 / rate
+      } else {
+        0.0
+      };
+
+      (percentage, rate, eta)
+    };
     let bar = Self::render_progress_segment(bar_width.into(), percentage);
-    let rate = current_diff as f64 / elapsed_time.as_secs_f64();
-    let eta = (self.tries - current) as f64 / rate;
 
     eprintln!(
       "{} {bar} • {}: {:<tries_width$} / {tries} ({percentage:.0}%, {rate}/sec, eta: {eta:>3.0}sec)   ",
@@ -418,7 +442,7 @@ impl ConsoleProgressHandler {
 }
 
 impl ProgressHandler for ConsoleProgressHandler {
-  fn before_start(&mut self, total_workers: usize) -> anyhow::Result<()> {
+  fn before_start(&mut self, total_workers: usize) -> HandlerResult {
     if self.no_progress {
       return Ok(());
     }
@@ -440,7 +464,7 @@ impl ProgressHandler for ConsoleProgressHandler {
     elapsed_time: Duration,
     current_diff: usize,
     all_done: bool,
-  ) -> anyhow::Result<()> {
+  ) -> HandlerResult {
     if self.no_progress {
       return Ok(());
     }
@@ -455,9 +479,7 @@ impl ProgressHandler for ConsoleProgressHandler {
       self.handler_height = height;
     } else {
       self.term.move_cursor_left(u16::MAX as usize)?;
-      self
-        .term
-        .move_cursor_up(self.handler_height as u16 as usize)?;
+      self.term.move_cursor_up(self.handler_height)?;
     }
 
     let mut itoa_buf = itoa::Buffer::new();
@@ -502,7 +524,7 @@ impl ProgressHandler for ConsoleProgressHandler {
     Ok(())
   }
 
-  fn after_finish(&mut self) -> anyhow::Result<()> {
+  fn after_finish(&mut self) -> HandlerResult {
     if !self.no_progress {
       for _ in 0..self.handler_height {
         self.term.clear_last_lines(1)?;

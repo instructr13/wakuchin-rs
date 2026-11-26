@@ -17,7 +17,6 @@ mod render;
 mod slot;
 mod utils;
 
-use std::borrow::Cow;
 use std::str;
 
 use crate::pattern::Matcher;
@@ -128,15 +127,19 @@ impl Generator {
 /// assert_eq!(wakuchin_c_count, 3);
 /// assert_eq!(wakuchin_n_count, 3);
 /// ```
+///
+/// # Panics
+///
+/// Never in practice: the buffer only ever holds a permutation of
+/// [`WAKUCHIN_BYTES`], which is ASCII.
 #[inline]
-pub fn generate(times: usize) -> Cow<'static, str> {
+#[must_use]
+pub fn generate(times: usize) -> String {
   let mut wakuchin = WAKUCHIN_BYTES.repeat(times);
 
   fastrand::shuffle(&mut wakuchin);
 
-  String::from_utf8(wakuchin)
-    .expect("wakuchin candidates are ASCII")
-    .into()
+  String::from_utf8(wakuchin).expect("wakuchin candidates are ASCII")
 }
 
 /// Generate a vector of randomized wakuchin string.
@@ -186,7 +189,8 @@ pub fn generate(times: usize) -> Cow<'static, str> {
 /// assert_eq!(wakuchin_n_count, 9);
 /// ```
 #[inline]
-pub fn generate_vec(len: usize, times: usize) -> Vec<Cow<'static, str>> {
+#[must_use]
+pub fn generate_vec(len: usize, times: usize) -> Vec<String> {
   (0..len).map(|_| generate(times)).collect()
 }
 
@@ -209,6 +213,7 @@ pub fn generate_vec(len: usize, times: usize) -> Vec<Cow<'static, str>> {
 /// assert!(!validate("わくちん"));
 /// assert!(!validate("WKCNX"));
 /// ```
+#[must_use]
 pub fn validate(wakuchin: &str) -> bool {
   wakuchin.chars().all(|c| symbol::WAKUCHIN.contains(&c))
 }
@@ -233,6 +238,7 @@ pub fn validate(wakuchin: &str) -> bool {
 /// assert!(!validate_external("わくうちん"));
 /// assert!(!validate_external("WKCNX"));
 /// ```
+#[must_use]
 pub fn validate_external(wakuchin: &str) -> bool {
   wakuchin
     .chars()
@@ -273,7 +279,8 @@ pub fn validate_external(wakuchin: &str) -> bool {
 /// #   Ok(())
 /// # }
 /// ```
-#[inline(always)]
+#[inline]
+#[must_use]
 pub fn check(chars: &[u8], matcher: &mut Matcher<'_>) -> bool {
   matcher.is_match(chars)
 }
@@ -283,67 +290,7 @@ mod test {
   use std::error::Error;
 
   use crate::pattern::Pattern;
-  use crate::{
-    check, generate, generate_vec, symbol, validate, validate_external, Generator,
-  };
-
-  #[test]
-  fn test_gen() {
-    let wakuchin = generate(3);
-
-    assert_eq!(wakuchin.len(), 12);
-
-    let mut wakuchin_w_count: u32 = 0;
-    let mut wakuchin_k_count: u32 = 0;
-    let mut wakuchin_c_count: u32 = 0;
-    let mut wakuchin_n_count: u32 = 0;
-
-    for c in wakuchin.chars() {
-      match c {
-        symbol::WAKUCHIN_W => wakuchin_w_count += 1,
-        symbol::WAKUCHIN_K => wakuchin_k_count += 1,
-        symbol::WAKUCHIN_C => wakuchin_c_count += 1,
-        symbol::WAKUCHIN_N => wakuchin_n_count += 1,
-        _ => panic!("Unexpected character: {}", c),
-      }
-    }
-
-    assert_eq!(wakuchin_w_count, 3);
-    assert_eq!(wakuchin_k_count, 3);
-    assert_eq!(wakuchin_c_count, 3);
-    assert_eq!(wakuchin_n_count, 3);
-  }
-
-  #[test]
-  fn test_gen_vec() {
-    let wakuchin_vec = generate_vec(3, 3);
-
-    assert_eq!(wakuchin_vec.len(), 3);
-
-    let mut wakuchin_w_count: u32 = 0;
-    let mut wakuchin_k_count: u32 = 0;
-    let mut wakuchin_c_count: u32 = 0;
-    let mut wakuchin_n_count: u32 = 0;
-
-    for wakuchin in wakuchin_vec {
-      assert_eq!(wakuchin.len(), 12);
-
-      for c in wakuchin.chars() {
-        match c {
-          symbol::WAKUCHIN_W => wakuchin_w_count += 1,
-          symbol::WAKUCHIN_K => wakuchin_k_count += 1,
-          symbol::WAKUCHIN_C => wakuchin_c_count += 1,
-          symbol::WAKUCHIN_N => wakuchin_n_count += 1,
-          _ => panic!("Unexpected character: {}", c),
-        }
-      }
-    }
-
-    assert_eq!(wakuchin_w_count, 9);
-    assert_eq!(wakuchin_k_count, 9);
-    assert_eq!(wakuchin_c_count, 9);
-    assert_eq!(wakuchin_n_count, 9);
-  }
+  use crate::{check, symbol, validate, validate_external, Generator};
 
   #[test]
   fn test_validate() {

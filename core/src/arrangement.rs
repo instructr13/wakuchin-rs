@@ -106,6 +106,11 @@ impl Arrangements {
     self.matches.count_ones(..)
   }
 
+  /// Whether candidate `rank` matches.
+  ///
+  /// # Panics
+  ///
+  /// If `rank` is not below [`len`](Self::len).
   #[inline]
   #[must_use]
   pub fn is_match(&self, rank: usize) -> bool {
@@ -116,15 +121,23 @@ impl Arrangements {
   ///
   /// Only called when a draw hits, and once per chunk for the progress
   /// display, so it reads the cold table rather than the hot bitset.
+  ///
+  /// # Panics
+  ///
+  /// If `rank` is not below [`len`](Self::len).
   pub fn write(&self, rank: usize, buf: &mut [u8]) {
     let bits = self.packed[rank];
 
     for (index, slot) in buf.iter_mut().enumerate() {
-      *slot = WAKUCHIN_BYTES[(bits >> (index * 2)) as usize & 0b11];
+      *slot = WAKUCHIN_BYTES[((bits >> (index * 2)) & 0b11) as usize];
     }
   }
 
   /// Records a hit at `rank` without materialising its characters.
+  ///
+  /// # Panics
+  ///
+  /// If `rank` is not below [`len`](Self::len).
   pub fn hit(&self, hit_on: usize, rank: usize) -> Hit {
     Hit::from_packed(hit_on, self.packed[rank], self.chars)
   }

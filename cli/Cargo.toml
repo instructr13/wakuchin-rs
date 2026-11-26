@@ -27,7 +27,7 @@ wakuchin = { version = "0.4.0", path = "../core" }
 
 anyhow = "1.0"
 clap = { version = "4.0", features = ["cargo", "derive"] }
-clap-serde-derive = "0.2"
+clap-serde-derive = "1.0"
 console = "0.16"
 dialoguer = { version = "0.12", default-features = false }
 human_format = "1.0"

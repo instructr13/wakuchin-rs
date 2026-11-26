@@ -386,7 +386,9 @@ fn get_total_workers(workers: usize) -> Result<usize> {
     return Ok(workers);
   }
 
-  available_parallelism().map(Into::into).map_err(Into::into)
+  available_parallelism()
+    .map(Into::into)
+    .map_err(WakuchinError::Parallelism)
 }
 
 /// Answer the research question exactly, without sampling.
@@ -420,6 +422,10 @@ fn get_total_workers(workers: usize) -> Result<usize> {
 /// #   Ok(())
 /// # }
 /// ```
+///
+/// # Panics
+///
+/// Never in practice: candidates are made of ASCII wakuchin bytes.
 pub fn exact(times: usize, pattern: &Pattern) -> Result<WakuchinResult> {
   check_times(times)?;
 
@@ -465,7 +471,6 @@ pub fn exact(times: usize, pattern: &Pattern) -> Result<WakuchinResult> {
 ///
 /// * [`WakuchinError::TimesIsZero`](crate::error::WakuchinError::TimesIsZero) - Returns if you passed a zero to `times`
 ///   ```rust
-///   use std::sync::Mutex;
 ///   use std::time::Duration;
 ///
 ///   use wakuchin::pattern::Pattern;
@@ -485,15 +490,22 @@ pub fn exact(times: usize, pattern: &Pattern) -> Result<WakuchinResult> {
 ///   # }
 ///   ```
 ///
+/// * [`WakuchinError::TimesTooLarge`] if `times` exceeds [`crate::MAX_TIMES`].
+/// * [`WakuchinError::Parallelism`] if `workers` is zero and the number of
+///   logical CPUs cannot be determined.
+/// * [`WakuchinError::SignalHandler`] if the interrupt handler cannot be
+///   installed.
+/// * [`WakuchinError::Handler`] if `progress_handler` fails.
+/// * [`WakuchinError::Cancelled`] if the run is interrupted.
+///
 /// # Panics
 ///
-/// This function panics when workers raised panic (mostly about disconnected channels).
+/// Re-raises a panic from any worker thread.
 ///
 /// # Examples
 ///
 /// ```rust
 /// use std::io::stdout;
-/// use std::sync::{Arc, Mutex};
 /// use std::time::Duration;
 ///
 /// use wakuchin::pattern::Pattern;
@@ -506,7 +518,7 @@ pub fn exact(times: usize, pattern: &Pattern) -> Result<WakuchinResult> {
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let tries = 10;
 /// let handler: Box<dyn ProgressHandler>
-///   = Box::new(MsgpackProgressHandler::new(tries, Arc::new(Mutex::new(stdout()))));
+///   = Box::new(MsgpackProgressHandler::new(tries, stdout()));
 /// let result = run_par(tries, 1, &Pattern::new(r"WKCN")?, handler, Duration::from_secs(1), 4)?;
 ///
 /// println!("{}", result.out(ResultOutputFormat::Text)?);
@@ -657,15 +669,16 @@ pub fn run_par(
 ///   # Ok::<(), Box<dyn std::error::Error>>(())
 ///   ```
 ///
-/// # Panics
-///
-/// This function panics when it fails to spawn signal handler thread, or to register signal hooks.
+/// * [`WakuchinError::TimesTooLarge`] if `times` exceeds [`crate::MAX_TIMES`].
+/// * [`WakuchinError::SignalHandler`] if the interrupt handler cannot be
+///   installed.
+/// * [`WakuchinError::Handler`] if `progress_handler` fails.
+/// * [`WakuchinError::Cancelled`] if the run is interrupted.
 ///
 /// # Examples
 ///
 /// ```rust
 /// use std::io::stdout;
-/// use std::sync::{Arc, Mutex};
 /// use std::time::Duration;
 ///
 /// use wakuchin::pattern::Pattern;
@@ -678,7 +691,7 @@ pub fn run_par(
 /// let tries = 10;
 ///
 /// let handler: Box<dyn ProgressHandler>
-///   = Box::new(MsgpackProgressHandler::new(tries, Arc::new(Mutex::new(stdout()))));
+///   = Box::new(MsgpackProgressHandler::new(tries, stdout()));
 ///
 /// let result = run_seq(tries, 1, &Pattern::new(r"WKCN")?, handler, Duration::from_secs(1))?;
 ///
@@ -888,7 +901,7 @@ mod test {
         _: Duration,
         _: usize,
         all_done: bool,
-      ) -> anyhow::Result<()> {
+      ) -> crate::handlers::HandlerResult {
         if !all_done {
           return Ok(());
         }
@@ -909,7 +922,7 @@ mod test {
         Ok(())
       }
 
-      fn after_finish(&mut self) -> anyhow::Result<()> {
+      fn after_finish(&mut self) -> crate::handlers::HandlerResult {
         assert!(self.audited, "the final refresh never ran");
 
         Ok(())

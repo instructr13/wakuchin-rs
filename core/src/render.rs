@@ -2,11 +2,10 @@ use std::cmp::min;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use anyhow::Result;
 use instant::Instant;
 
 use crate::gate::Countdown;
-use crate::handlers::ProgressHandler;
+use crate::handlers::{HandlerResult as Result, ProgressHandler};
 use crate::hit::HitTally;
 use crate::progress::{ProcessingDetail, Progress, ProgressKind};
 use crate::result::HitCount;
@@ -72,7 +71,7 @@ impl<'run> ThreadRender<'run> {
       if elapsed < interval {
         self
           .finished
-          .wait(min(interval - elapsed, Self::POLL_SLICE));
+          .wait(min(interval.saturating_sub(elapsed), Self::POLL_SLICE));
 
         continue;
       }

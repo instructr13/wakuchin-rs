@@ -1,7 +1,6 @@
 use std::time::Duration;
 
-use anyhow::Result;
-
+use crate::handlers::HandlerResult;
 use crate::{progress::Progress, result::HitCount};
 
 use super::ProgressHandler;
@@ -29,7 +28,7 @@ impl ProgressHandler for EmptyProgressHandler {
     _: Duration,
     _: usize,
     _: bool,
-  ) -> Result<()> {
+  ) -> HandlerResult {
     Ok(())
   }
 }

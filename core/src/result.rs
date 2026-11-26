@@ -76,7 +76,10 @@ const SYMBOL_OF_BYTE: [u8; 256] = {
   let mut symbol = 0;
 
   while symbol < WAKUCHIN_BYTES.len() {
-    table[WAKUCHIN_BYTES[symbol] as usize] = symbol as u8;
+    #[allow(clippy::cast_possible_truncation)] // four symbols
+    {
+      table[WAKUCHIN_BYTES[symbol] as usize] = symbol as u8;
+    }
     symbol += 1;
   }
 
@@ -110,6 +113,8 @@ enum HitChars {
 }
 
 impl Hit {
+  /// Records a hit at try `hit_on` that matched `chars`.
+  #[must_use]
   pub fn new(hit_on: usize, chars: &str) -> Self {
     Self {
       hit_on,
@@ -194,13 +199,13 @@ fn pack(chars: &str) -> Option<(u64, u8)> {
     bits |= u64::from(symbol) << (index * 2);
   }
 
-  Some((bits, bytes.len() as u8))
+  Some((bits, u8::try_from(bytes.len()).ok()?))
 }
 
 fn unpack(bits: u64, chars: u8) -> String {
   (0..usize::from(chars))
     .map(|index| {
-      char::from(WAKUCHIN_BYTES[(bits >> (index * 2)) as usize & 0b11])
+      char::from(WAKUCHIN_BYTES[((bits >> (index * 2)) & 0b11) as usize])
     })
     .collect()
 }
@@ -252,6 +257,10 @@ pub struct WakuchinResult {
 impl WakuchinResult {
   /// Return string of the result with specific output format.
   /// This function is a wrapper of `out`.
+  ///
+  /// # Errors
+  ///
+  /// As [`out`].
   #[inline]
   pub fn out(
     &self,
@@ -307,6 +316,10 @@ impl WakuchinResult {
 /// #
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+///
+/// # Errors
+///
+/// [`WakuchinError::SerializeError`] if the result cannot be serialized.
 pub fn out(
   format: ResultOutputFormat,
   result: &WakuchinResult,

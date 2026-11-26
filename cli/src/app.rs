@@ -3,7 +3,6 @@ use std::panic::{self, PanicHookInfo};
 use std::path::PathBuf;
 use std::process;
 
-use anyhow::anyhow;
 use clap::Parser;
 use clap_serde_derive::ClapSerde;
 use console::Term;
@@ -110,7 +109,7 @@ impl App {
       })
       .interact_text_on(term)?;
 
-    Pattern::new(&regex).map_err(|e| anyhow!(e).into())
+    Ok(Pattern::new(&regex)?)
   }
 
   pub fn set_panic_hook() -> Box<dyn Fn(&PanicHookInfo) + Send + Sync + 'static>
@@ -120,15 +119,15 @@ impl App {
     panic::set_hook(Box::new(|panic_info| {
       let term = Term::buffered_stderr();
 
-      term.show_cursor().unwrap();
-      term.move_cursor_up(1).unwrap();
-      term.move_cursor_left(u16::MAX as usize).unwrap();
-
-      term.flush().unwrap();
+      // Best effort: a failure here (a closed terminal, say) must not panic
+      // again inside the hook, which would abort without the report below.
+      let _ = term.show_cursor();
+      let _ = term.move_cursor_up(1);
+      let _ = term.move_cursor_left(usize::from(u16::MAX));
+      let _ = term.flush();
 
       eprintln!(
-        "wakuchin has panicked.\nPlease report this to the author:\n{}",
-        panic_info,
+        "wakuchin has panicked.\nPlease report this to the author:\n{panic_info}",
       );
 
       process::exit(1);
@@ -137,7 +136,10 @@ impl App {
     default_hook
   }
 
-  pub fn setup_config(&mut self) -> Result<()> {
+  /// Resolves the configuration, prompting for what is missing. Returns the
+  /// pattern separately: unlike the rest it has no placeholder value, so it
+  /// is only ever present once it has been given.
+  pub fn setup_config(&mut self) -> Result<Pattern> {
     let mut config = if let Some(config_path) = &self.args.config_path {
       load_config(config_path.as_path())?.merge(&mut self.args.config)
     } else {
@@ -154,12 +156,13 @@ impl App {
       config.times = self.prompt_times(&term)?;
     }
 
-    if config.regex.as_str() == "%default%" {
-      config.regex = self.prompt_regex(&term)?;
-    }
+    let regex = match config.regex.take() {
+      Some(regex) => regex,
+      None => self.prompt_regex(&term)?,
+    };
 
     self.config = config;
 
-    Ok(())
+    Ok(regex)
   }
 }

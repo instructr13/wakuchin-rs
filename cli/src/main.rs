@@ -5,7 +5,6 @@ mod handlers;
 
 use std::io::stdout;
 use std::panic;
-use std::sync::{Arc, Mutex};
 
 use wakuchin::builder::ResearchBuilder;
 use wakuchin::error::WakuchinError;
@@ -40,7 +39,7 @@ fn main() {
 fn try_main() -> Result<()> {
   let mut app = App::new();
 
-  app.setup_config()?;
+  let regex = app.setup_config()?;
 
   let config = app.config;
 
@@ -49,7 +48,7 @@ fn try_main() -> Result<()> {
   let builder = ResearchBuilder::new()
     .tries(config.tries)
     .times(config.times)
-    .regex(config.regex)
+    .regex(regex)
     .progress_interval(config.interval);
 
   let builder = {
@@ -61,18 +60,12 @@ fn try_main() -> Result<()> {
           config.times,
         )))
       }
-      HandlerKind::Msgpack => {
-        builder.progress_handler(Box::new(MsgpackProgressHandler::new(
-          config.tries,
-          Arc::new(Mutex::new(stdout())),
-        )))
-      }
-      HandlerKind::MsgpackBase64 => {
-        builder.progress_handler(Box::new(MsgpackBase64ProgressHandler::new(
-          config.tries,
-          Arc::new(Mutex::new(stdout())),
-        )))
-      }
+      HandlerKind::Msgpack => builder.progress_handler(Box::new(
+        MsgpackProgressHandler::new(config.tries, stdout()),
+      )),
+      HandlerKind::MsgpackBase64 => builder.progress_handler(Box::new(
+        MsgpackBase64ProgressHandler::new(config.tries, stdout()),
+      )),
     }
   };
 

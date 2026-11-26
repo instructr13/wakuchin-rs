@@ -239,7 +239,7 @@ impl ProgressHandler for CountingProgressHandler {
     _: Duration,
     _: usize,
     _: bool,
-  ) -> anyhow::Result<()> {
+  ) -> wakuchin::handlers::HandlerResult {
     black_box(progresses.len());
     black_box(hit_counts.len());
 

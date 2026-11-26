@@ -73,6 +73,7 @@ impl<Tries, Times, TPattern> ResearchBuilder<Tries, Times, TPattern> {
     }
   }
 
+  #[must_use]
   pub fn progress_handler(
     mut self,
     progress_handler: Box<dyn ProgressHandler>,
@@ -82,12 +83,14 @@ impl<Tries, Times, TPattern> ResearchBuilder<Tries, Times, TPattern> {
     self
   }
 
+  #[must_use]
   pub fn progress_interval(mut self, progress_interval: Duration) -> Self {
     self.progress_interval = progress_interval;
 
     self
   }
 
+  #[must_use]
   pub fn workers(mut self, workers: usize) -> Self {
     self.workers = workers;
 
@@ -96,6 +99,11 @@ impl<Tries, Times, TPattern> ResearchBuilder<Tries, Times, TPattern> {
 }
 
 impl ResearchBuilder<usize, usize, Pattern> {
+  /// Runs the research on every worker. See [`run_par`].
+  ///
+  /// # Errors
+  ///
+  /// As [`run_par`].
   #[inline]
   pub fn run_par(self) -> Result<WakuchinResult> {
     run_par(
@@ -108,11 +116,21 @@ impl ResearchBuilder<usize, usize, Pattern> {
     )
   }
 
+  /// Answers the research exactly. See [`exact`].
+  ///
+  /// # Errors
+  ///
+  /// As [`exact`].
   #[inline]
   pub fn exact(self) -> Result<WakuchinResult> {
     exact(self.times, &self.regex)
   }
 
+  /// Runs the research on the calling thread. See [`run_seq`].
+  ///
+  /// # Errors
+  ///
+  /// As [`run_seq`].
   #[inline]
   pub fn run_seq(self) -> Result<WakuchinResult> {
     run_seq(

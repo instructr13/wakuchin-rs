@@ -1,0 +1,3 @@
+tries = 10
+times = 1
+regex = "^W\\w+"
