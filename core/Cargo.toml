@@ -1,6 +1,6 @@
 [package]
 name = "wakuchin"
-version = "0.4.0"
+version = "0.5.0"
 authors = ["Mido <mido@wycey.dev>"]
 categories = ["science", "text-processing"]
 keywords = ["text"]

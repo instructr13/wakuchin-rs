@@ -1,6 +1,6 @@
 [package]
 name = "wakuchin_cli"
-version = "0.4.0"
+version = "0.5.0"
 authors = ["Mido <mido@wycey.dev>"]
 categories = ["command-line-utilities", "science"]
 keywords = ["cli"]
@@ -23,7 +23,7 @@ sequential = []
 shadow-rs = "2.0"
 
 [dependencies]
-wakuchin = { version = "0.4.0", path = "../core" }
+wakuchin = { version = "0.5.0", path = "../core" }
 
 anyhow = "1.0"
 clap = { version = "4.0", features = ["cargo", "derive"] }
