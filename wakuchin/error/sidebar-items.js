@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["WakuchinError"]};
+window.SIDEBAR_ITEMS = {"enum":["WakuchinError"],"struct":["PatternError"]};
