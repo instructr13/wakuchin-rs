@@ -44,4 +44,4 @@ toml = "1.1"
 yaml_serde = "0.10"
 
 [target.'cfg(all(not(target_os = "android"), not(target_env = "msvc"), not(target_arch = "wasm32")))'.dependencies]
-tikv-jemallocator = "0.7"
+tikv-jemallocator = "0.8"
